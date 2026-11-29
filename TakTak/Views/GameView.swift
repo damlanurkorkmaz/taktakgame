@@ -136,7 +136,8 @@ struct GameView: View {
         .alert(L("Reklam hazır değil", "Ad not ready"), isPresented: $adNotReady) {
             Button(L("Tamam", "OK"), role: .cancel) {}
         } message: {
-            Text(L("Birkaç saniye sonra tekrar dene.", "Try again in a few seconds."))
+            Text(L("Birkaç saniye sonra tekrar dene.", "Try again in a few seconds.")
+                 + (AdsManager.shared.lastErrorText.map { "\n(\($0))" } ?? ""))
         }
         .onChange(of: scene.isOver) { _, over in
             guard over else { return }

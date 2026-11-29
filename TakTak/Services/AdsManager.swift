@@ -52,6 +52,10 @@ final class AdsManager: NSObject, ObservableObject, GADFullScreenContentDelegate
         load()
     }
 
+    /// Son yükleme hatası (ör. "kod 1: No fill"); "reklam hazır değil" uyarısında gösterilir.
+    @Published private(set) var lastErrorText: String?
+    private var retryCount = 0
+
     func load() {
         guard !isLoading, rewardedAd == nil else { return }
         isLoading = true
@@ -59,11 +63,21 @@ final class AdsManager: NSObject, ObservableObject, GADFullScreenContentDelegate
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isLoading = false
-                if error != nil {
+                if let error {
+                    let ns = error as NSError
+                    self.lastErrorText = "\(ns.code): \(ns.localizedDescription)"
                     self.rewardedAd = nil
                     self.isReady = false
+                    // Başarısız olursa kendiliğinden tekrar dene: 5, 10, 20, 40, 60 sn...
+                    self.retryCount += 1
+                    let delay = min(60.0, 5.0 * pow(2.0, Double(self.retryCount - 1)))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        self?.load()
+                    }
                     return
                 }
+                self.retryCount = 0
+                self.lastErrorText = nil
                 self.rewardedAd = ad
                 self.rewardedAd?.fullScreenContentDelegate = self
                 self.isReady = ad != nil
@@ -72,8 +86,33 @@ final class AdsManager: NSObject, ObservableObject, GADFullScreenContentDelegate
     }
 
     /// Ödüllü reklam gösterir. Reklam izlenip ödül kazanıldıysa completion(true).
-    /// Reklam hazır değilse completion(false) hemen çağrılır ve yeni reklam yüklenir.
+    /// Reklam henüz hazır değilse yüklemeyi başlatır ve en fazla birkaç saniye bekler;
+    /// yine gelmezse completion(false).
     func showRewarded(completion: @escaping (Bool) -> Void) {
+        if rewardedAd == nil {
+            retryCount = 0
+            load()
+            waitForAd(remaining: 6.0, completion: completion)
+            return
+        }
+        present(completion: completion)
+    }
+
+    private func waitForAd(remaining: Double, completion: @escaping (Bool) -> Void) {
+        if rewardedAd != nil {
+            present(completion: completion)
+            return
+        }
+        guard remaining > 0, isLoading else {
+            completion(false)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.waitForAd(remaining: remaining - 0.25, completion: completion)
+        }
+    }
+
+    private func present(completion: @escaping (Bool) -> Void) {
         guard let ad = rewardedAd, let root = Self.topViewController() else {
             completion(false)
             load()
