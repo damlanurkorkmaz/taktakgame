@@ -14,7 +14,7 @@ final class AdsManager: NSObject, ObservableObject, GADFullScreenContentDelegate
     static let shared = AdsManager()
 
     /// Gerçek ödüllü reklam birimi (AdMob > Tak Tak > Reklam birimleri)
-    static let liveRewardedUnitID = "ca-app-pub-5668432995057749/8773502690"
+    static let liveRewardedUnitID = "ca-app-pub-5668432995057749/8077332268"
     /// Google'ın test ödüllü reklam birimi
     static let testRewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
 
