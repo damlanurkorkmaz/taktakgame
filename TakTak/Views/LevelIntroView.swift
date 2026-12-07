@@ -26,7 +26,7 @@ struct LevelIntroView: View {
                 }
                 .padding(.bottom, -18)
 
-                Text(L("BÖLÜM 1 · \(Level.chapterTitle)", "CHAPTER 1 · \(Level.chapterTitle)"))
+                Text("\(level.chapter.label) · \(level.chapter.title)")
                     .font(TKFont.extraBold(13))
                     .tracking(2)
                     .foregroundStyle(Color.tkMuted)

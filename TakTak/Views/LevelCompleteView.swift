@@ -41,6 +41,22 @@ struct LevelCompleteView: View {
 
             Spacer(minLength: 16)
 
+            if level.isChapterFinal, !level.chapter.isLast {
+                let next = Chapter.of(level.number + 1)
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.open.fill")
+                    Text(L("\(next.label) AÇILDI · \(next.title)", "\(next.label) UNLOCKED · \(next.title)"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .font(TKFont.black(15))
+                .foregroundStyle(Color(hex: 0x1C3A2E))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Color.tkGreen))
+                .padding(.bottom, 12)
+            }
+
             if level.number < Level.count {
                 Button(action: onNext) {
                     HStack(spacing: 12) {
@@ -54,7 +70,7 @@ struct LevelCompleteView: View {
                 .buttonStyle(ChunkyButtonStyle())
             } else {
                 Button(action: onEndless) {
-                    Text(L("BÖLÜM BİTTİ!", "CHAPTER DONE!"))
+                    Text(L("HEPSİ BİTTİ!", "ALL DONE!"))
                         .font(TKFont.display(30))
                         .frame(height: 76)
                 }

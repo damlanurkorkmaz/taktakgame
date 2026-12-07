@@ -39,6 +39,8 @@ struct LevelMapView: View {
     @State private var chestPrizes: [ChestPrize]?
     private let rowH: CGFloat = 96
     private let nodeH: CGFloat = 112
+    /// Bölüm tabelası için iki bölüm arasına eklenen boşluk
+    private let chapterGap: CGFloat = 80
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +50,7 @@ struct LevelMapView: View {
 
             GeometryReader { geo in
                 let w = geo.size.width
-                let total = CGFloat(Level.count) * rowH + 110
+                let total = CGFloat(Level.count) * rowH + CGFloat(Chapter.all.count - 1) * chapterGap + 110
                 let h = geo.size.height
                 // Sıradaki seviyenin ekranın ortasına geleceği başlangıç noktası.
                 // defaultScrollAnchor içeriğin y oranını görünümün aynı oranıyla hizalar;
@@ -59,6 +61,14 @@ struct LevelMapView: View {
                 ScrollView(showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
                         trail(width: w, total: total)
+                        ForEach(Chapter.all.dropFirst(), id: \.number) { chapter in
+                            // Bölüm tabelası: önceki bölümün son seviyesiyle yenisinin ilki arasında
+                            let y = (point(chapter.range.lowerBound, width: w, total: total).y
+                                     + point(chapter.range.lowerBound - 1, width: w, total: total).y) / 2
+                            chapterSign(chapter)
+                                .frame(width: w, height: 40)
+                                .padding(.top, max(0, y - 20))
+                        }
                         ForEach(Level.all) { level in
                             let pt = point(level.number, width: w, total: total)
                             node(level)
@@ -115,11 +125,12 @@ struct LevelMapView: View {
                 CoinPill(text: store.coins.tk, iconSize: 20)
             }
             VStack(spacing: 0) {
-                Text(L("BÖLÜM 1", "CHAPTER 1"))
+                let chapter = Chapter.of(store.currentLevel)
+                Text(chapter.label)
                     .font(TKFont.extraBold(13))
                     .tracking(2)
                     .foregroundStyle(Color.tkMuted)
-                DisplayTitle(text: Level.chapterTitle, size: 34, depth: 4)
+                DisplayTitle(text: chapter.title, size: 34, depth: 4)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -131,8 +142,26 @@ struct LevelMapView: View {
     private func point(_ n: Int, width: CGFloat, total: CGFloat) -> CGPoint {
         let amp = min(100, width * 0.26)
         let x = width / 2 + amp * CGFloat(sin(Double(n - 1) * 1.15))
-        let y = total - 70 - CGFloat(n - 1) * rowH
+        let y = total - 70 - CGFloat(n - 1) * rowH - CGFloat((n - 1) / Chapter.size) * chapterGap
         return CGPoint(x: x, y: y)
+    }
+
+    private func chapterSign(_ chapter: Chapter) -> some View {
+        let open = store.isLevelOpen(chapter.range.lowerBound)
+        return HStack(spacing: 8) {
+            Image(systemName: open ? "flag.fill" : "lock.fill")
+                .font(.system(size: 13, weight: .black))
+            Text("\(chapter.label) · \(chapter.title)")
+                .font(TKFont.black(13))
+                .tracking(1)
+        }
+        .foregroundStyle(open ? Color.tkYellow : Color.tkMuted)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Color.tkPanel))
+        .overlay(Capsule().strokeBorder(open ? Color.tkYellow.opacity(0.6) : Color.tkPanelLine, lineWidth: 2))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 
     private func trail(width: CGFloat, total: CGFloat) -> some View {

@@ -103,7 +103,36 @@ enum Feature: String, CaseIterable {
     }
 }
 
-/// Bir seviyenin bütün ayarları. 30 seviyelik ilk bölüm `Level.all` içinde kurallarla üretilir;
+/// 25 seviyelik bölümler. Her bölümün kendi adı ve çivi karışımı vardır.
+struct Chapter: Equatable {
+    let number: Int
+    let range: ClosedRange<Int>
+
+    static let size = 25
+    static let all: [Chapter] = (0..<(Level.count / size)).map {
+        Chapter(number: $0 + 1, range: ($0 * size + 1)...(($0 + 1) * size))
+    }
+
+    static func of(_ level: Int) -> Chapter {
+        all[max(0, min(all.count - 1, (level - 1) / size))]
+    }
+
+    var title: String {
+        switch number {
+        case 1: return L("ATÖLYE", "WORKSHOP")
+        case 2: return L("ŞANTİYE", "BUILDING SITE")
+        case 3: return L("TERSANE", "SHIPYARD")
+        default: return L("FABRİKA", "FACTORY")
+        }
+    }
+
+    /// "BÖLÜM 2"
+    var label: String { L("BÖLÜM \(number)", "CHAPTER \(number)") }
+
+    var isLast: Bool { number == Chapter.all.count }
+}
+
+/// Bir seviyenin bütün ayarları. Seviyeler `Level.all` içinde kurallarla üretilir;
 /// tek bir seviyeyi değiştirmek için `make(_:)` içindeki kurallara istisna eklemek yeterli.
 struct Level: Identifiable, Equatable {
     let number: Int
@@ -124,13 +153,17 @@ struct Level: Identifiable, Equatable {
 
     var id: Int { number }
 
-    static let count = 30
-    static var chapterTitle: String { L("ATÖLYE", "WORKSHOP") }
+    static let count = 100
     static let all: [Level] = (1...count).map(make)
 
     static func get(_ number: Int) -> Level {
         all[max(1, min(count, number)) - 1]
     }
+
+    var chapter: Chapter { Chapter.of(number) }
+
+    /// Bölümün son seviyesi (büyük patron)
+    var isChapterFinal: Bool { number == chapter.range.upperBound }
 
     /// Sonsuz mod 10. seviye geçilince açılır.
     static let endlessUnlockLevel = 10
@@ -142,6 +175,11 @@ struct Level: Identifiable, Equatable {
     ]
 
     private static func make(_ n: Int) -> Level {
+        n <= 30 ? makeEarly(n) : makeLate(n)
+    }
+
+    /// 1–30: yeni çivilerin tek tek tanıtıldığı ilk seviyeler (ilk sürümdeki ayarlar).
+    private static func makeEarly(_ n: Int) -> Level {
         let boss = n % 5 == 0
         let hasGold = n >= 3
         let hasHard = n >= 6
@@ -152,7 +190,7 @@ struct Level: Identifiable, Equatable {
         if n <= 2 {
             goal = .drive(10 + n * 3)
         } else if boss {
-            goal = .drive(20 + n)
+            goal = .drive(20 + n + (n == 25 ? 5 : 0))
         } else if hasHard, n % 3 == 0 {
             goal = .hard(2 + n / 6)
         } else if n >= 4, n % 3 == 2 {
@@ -190,6 +228,61 @@ struct Level: Identifiable, Equatable {
             tempo: n >= 16,
             isBoss: boss,
             newFeature: featureLevels[n]
+        )
+    }
+
+    /// 31–100: bütün çiviler açık. Hız yavaşça artar, her bölüm farklı çivileri öne çıkarır:
+    /// Şantiye levha ve yaylı, Tersane buz ve kırmızı, Fabrika bomba ve her şey.
+    private static func makeLate(_ n: Int) -> Level {
+        let k = n - 30                       // 1...70
+        let boss = n % 5 == 0
+        let isFinal = n % Chapter.size == 0    // 50, 75, 100
+        let chapter = Chapter.of(n).number
+
+        // Hedef: süre uzamasın diye sayılar tavanla sınırlı
+        let goal: LevelGoal
+        if boss {
+            goal = .drive(min(60, 45 + k / 5) + (isFinal ? 10 : 0))
+        } else if n % 3 == 0 {
+            goal = .hard(min(12, 6 + k / 10))
+        } else if n % 3 == 2 {
+            goal = .perfect(min(35, 23 + k / 5))
+        } else {
+            goal = .drive(min(55, 45 + k / 6))
+        }
+
+        // Hız: 30. seviyeden sonra yavaş ve sınırlı artış
+        let bossBoost: CGFloat = isFinal ? 30 : (boss ? 20 : 0)
+        let start = 140 + CGFloat(k) * 0.5 + bossBoost
+        let maxSpeed = 320 + CGFloat(k) * 0.7 + bossBoost
+
+        // Çivi karışımı (toplam ~%75 özel, gerisi düz çivi)
+        var hard = 0.17, red = 0.12 + Double(k) * 0.0008
+        var plate = 0.06, spring = 0.06, ice = 0.06, bomb = 0.05
+        switch chapter {
+        case 2: plate = 0.10; spring = 0.10
+        case 3: ice = 0.12; red += 0.03
+        default: bomb = 0.08; plate = 0.07; spring = 0.07; ice = 0.07
+        }
+        if case .hard = goal { hard = 0.24 }
+        if boss { hard += 0.03; red += 0.02 }
+
+        return Level(
+            number: n,
+            goal: goal,
+            startSpeed: start,
+            maxSpeed: maxSpeed,
+            goldChance: 0.07,
+            hardChance: hard,
+            redChance: min(0.20, red),
+            plateChance: plate,
+            springChance: spring,
+            iceChance: ice,
+            bombChance: bomb,
+            pairs: true,
+            tempo: true,
+            isBoss: boss,
+            newFeature: nil
         )
     }
 

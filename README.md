@@ -20,7 +20,7 @@ Bant sürekli akar, üstündeki çiviler çekicin altından geçer. Çivi sarı 
 
 ## Seviyeler
 
-İlk bölüm ("Atölye") 30 seviyedir. Her seviyenin bir hedefi vardır: *25 çivi çak*, *12 mükemmel vuruş*, *4 zorlu çivi göm* gibi.
+İlk bölüm ("Atölye") 100 seviyedir. Her seviyenin bir hedefi vardır: *25 çivi çak*, *12 mükemmel vuruş*, *4 zorlu çivi göm* gibi.
 
 - **Yıldızlar:** Bitirmek 1 yıldız; %70 isabet 2 yıldız; %90 isabet ya da 10'luk seri 3 yıldız.
 - **Sandık:** Her 15 yıldızda bir sandık açılır (200 para, bazen bir çekiç).
